@@ -16,6 +16,13 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Tuple
 
+try:
+    from .net_utils import enable_ipv4_preferred, open_with_retry
+except ImportError:
+    from net_utils import enable_ipv4_preferred, open_with_retry
+
+enable_ipv4_preferred()
+
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -45,7 +52,7 @@ def fetch_page(url: str) -> Tuple[int, float, str, str]:
     t0 = time.perf_counter()
     req = urllib.request.Request(url, headers=HEADERS)
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with open_with_retry(req, timeout=15, retries=3, backoff=1.5) as resp:
             body = resp.read().decode("utf-8", errors="ignore")
             ms = (time.perf_counter() - t0) * 1000.0
             return resp.getcode(), ms, body, ""

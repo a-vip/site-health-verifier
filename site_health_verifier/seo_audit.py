@@ -17,6 +17,13 @@ import concurrent.futures
 from datetime import datetime, timezone
 from typing import List, Dict, Tuple, Optional, Any
 
+try:
+    from .net_utils import enable_ipv4_preferred, open_with_retry
+except ImportError:
+    from net_utils import enable_ipv4_preferred, open_with_retry
+
+enable_ipv4_preferred()
+
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -43,7 +50,7 @@ class RobotsTxtAuditor:
         headers = BROWSER_HEADERS
         try:
             req = urllib.request.Request(self.robots_url, headers=headers)
-            with urllib.request.urlopen(req, timeout=12) as resp:
+            with open_with_retry(req, timeout=15, retries=3, backoff=1.5) as resp:
                 self.content = resp.read().decode("utf-8", errors="ignore")
                 self.is_valid = (resp.getcode() == 200)
 
@@ -84,7 +91,7 @@ class SitemapAuditor:
         headers = BROWSER_HEADERS
         try:
             req = urllib.request.Request(self.sitemap_url, headers=headers)
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with open_with_retry(req, timeout=15, retries=3, backoff=1.5) as resp:
                 content = resp.read().decode("utf-8", errors="ignore")
             # Extract all <loc> values
             self.urls = re.findall(r"<loc>(https?://[^<]+)</loc>", content)
@@ -127,7 +134,7 @@ def inspect_url(url: str, robots_checker: RobotsTxtAuditor) -> Dict[str, Any]:
     )
 
     try:
-        with opener.open(req, timeout=12) as resp:
+        with open_with_retry(req, timeout=15, retries=3, backoff=1.5, opener=opener) as resp:
             code = resp.getcode()
             result["status_code"] = code
             headers = resp.headers

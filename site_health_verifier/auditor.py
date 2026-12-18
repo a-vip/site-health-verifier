@@ -18,6 +18,13 @@ import urllib.parse
 import urllib.request
 import urllib.error
 
+try:
+    from .net_utils import enable_ipv4_preferred, open_with_retry
+except ImportError:
+    from net_utils import enable_ipv4_preferred, open_with_retry
+
+enable_ipv4_preferred()
+
 
 # Common silent crash signatures across web frameworks & CMSs
 CRASH_PATTERNS = [
@@ -228,7 +235,7 @@ class SiteAuditor:
 
         start_time = time.perf_counter()
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with open_with_retry(req, timeout=self.timeout, retries=3, backoff=1.5) as resp:
                 elapsed = (time.perf_counter() - start_time) * 1000.0
                 result.response_time_ms = round(elapsed, 2)
                 result.status_code = resp.status

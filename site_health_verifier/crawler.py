@@ -10,6 +10,13 @@ import urllib.error
 import xml.etree.ElementTree as ET
 from typing import List, Tuple, Set
 
+try:
+    from .net_utils import enable_ipv4_preferred, open_with_retry
+except ImportError:
+    from net_utils import enable_ipv4_preferred, open_with_retry
+
+enable_ipv4_preferred()
+
 
 class RouteDiscoverer:
     """Discovers paths and endpoints from sitemaps, robots.txt, or default routes."""
@@ -36,7 +43,7 @@ class RouteDiscoverer:
         seen_paths: Set[str] = set()
 
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with open_with_retry(req, timeout=timeout, retries=3, backoff=1.5) as resp:
                 xml_content = resp.read()
                 try:
                     root = ET.fromstring(xml_content)
