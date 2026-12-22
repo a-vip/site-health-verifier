@@ -49,7 +49,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Verify Live Endpoints & Output GitHub Step Summary
         id: health_audit
@@ -57,12 +57,18 @@ jobs:
           python sitehealth.py https://aviperera.com -p / -p /ai/ -p /law/ -p /tech/ -p /projects/ -p /blog/ --format markdown | tee audit_report.md
           cat audit_report.md >> $GITHUB_STEP_SUMMARY
 
-      - name: Create Alert Issue on Degradation
+      - name: Create Deduplicated Alert Issue on Degradation
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh issue create \
-            --title "🚨 Site Health Incident: aviperera.com degraded or failed health check" \
-            --body "The scheduled Site Health Verifier workflow detected an outage, degraded endpoint, or SSL certificate anomaly on https://aviperera.com. Please check the workflow run logs for full latency metrics and findings." \
-            --label "bug" || true
+          TITLE="🚨 Site Health Incident: aviperera.com degraded or failed health check"
+          OPEN_COUNT=$(gh issue list --state open --search "in:title \"Site Health Incident\"" --json number --jq 'length' || echo "0")
+          if [ "${OPEN_COUNT:-0}" = "0" ]; then
+            gh issue create \
+              --title "$TITLE" \
+              --body "The scheduled Site Health Verifier workflow detected an outage, degraded endpoint, or SSL certificate anomaly on https://aviperera.com. Please check the workflow run logs for full latency metrics and findings." \
+              --label "bug" || true
+          else
+            echo "Skipping duplicate issue; $OPEN_COUNT open incident issue(s) already exist."
+          fi
