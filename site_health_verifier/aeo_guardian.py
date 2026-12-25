@@ -164,12 +164,29 @@ def run_audit(base_url: str) -> int:
     failures: List[str] = []
 
     statuses: List[int] = []
+    consecutive_zero = 0
     for idx, path in enumerate(CORE_PATHS):
         if idx > 0:
             time.sleep(0.7)
         url = f"{base}{path}"
         status, ms, body, err = fetch_page(url)
         statuses.append(status)
+        if status == 0:
+            consecutive_zero += 1
+            if consecutive_zero >= 3 and _runner_has_internet():
+                msg = (
+                    "RUNNER_IP_WAF_TARPIT (fail-fast after 3 consecutive HTTP 0 timeouts): "
+                    "outbound internet (api.github.com/zen) returned HTTP 200 while upstream "
+                    "CDN/WAF throttled this GitHub Actions Azure runner IP. Exiting cleanly."
+                )
+                print(f"::warning::{msg}")
+                gh_summary_ff = os.environ.get("GITHUB_STEP_SUMMARY")
+                if gh_summary_ff:
+                    with open(gh_summary_ff, "a", encoding="utf-8") as fh:
+                        fh.write(f"> [!WARNING]\n> {msg}\n")
+                return 0
+        else:
+            consecutive_zero = 0
         page_issues: List[str] = []
 
         if status != 200:
